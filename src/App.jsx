@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import './App.css'
 
 function App() {
@@ -11,6 +11,18 @@ function App() {
   const saved = localStorage.getItem('recentCities')
   return saved ? JSON.parse(saved) : []
 })
+  const [favorites, setFavorites] = useState([])
+  const [isFavorite, setIsFavorite] = useState(false)
+
+  useEffect(() => {
+    fetchFavorites()
+  }, [])
+
+  useEffect(() => {
+    if (weatherData) {
+      setIsFavorite(checkIsFavorite(weatherData.name))
+    }
+  }, [weatherData, favorites])
 
   // We'll add fetch function here tomorrow
   const API_KEY = '614dff5fe42c1ce522343bad91362559' // Replace with your actual key
@@ -86,6 +98,60 @@ const convertTemp = (celsius) => {
   return unit === 'C' ? celsius : (celsius * 9/5) + 32
 }
 
+const API_URL = 'http://localhost:5166/api/favorites'  // or 5001 if HTTPS
+
+// Fetch favorites from .NET API
+const fetchFavorites = async () => {
+  try {
+    const response = await fetch(API_URL)
+    const data = await response.json()
+    setFavorites(data)
+  } catch (err) {
+    console.error('Failed to fetch favorites:', err)
+  }
+}
+
+// Check if current city is favorited
+const checkIsFavorite = (cityName) => {
+  return favorites.some(fav => fav.cityName.toLowerCase() === cityName.toLowerCase())
+}
+
+// Save city to favorites
+const saveToFavorites = async () => {
+  if (!weatherData) return
+  
+  try {
+    const response = await fetch(API_URL, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        cityName: weatherData.name
+      })
+    })
+    
+    if (response.ok) {
+      fetchFavorites() // Refresh favorites list
+    }
+  } catch (err) {
+    console.error('Failed to save favorite:', err)
+  }
+}
+const deleteFavorite = async (id) => {
+  try {
+    const response = await fetch(`${API_URL}/${id}`, {
+      method: 'DELETE'
+    })
+    
+    if (response.ok) {
+      fetchFavorites() // Refresh the list
+    }
+  } catch (err) {
+    console.error('Failed to delete favorite:', err)
+  }
+}
+
   return (
     <div className={`app ${getBackgroundClass()}`}>
       <div className="container">
@@ -137,8 +203,24 @@ const convertTemp = (celsius) => {
   </div>
 )}
 
-
-
+{favorites.length > 0 && (
+  <div className="favorites-list">
+    <p>Saved Cities:</p>
+    <div className="favorites-buttons">
+      {favorites.map((fav) => (
+        <button
+          key={fav.id}
+          onClick={() => {
+            setCity(fav.cityName)
+            fetchWeather(fav.cityName)
+          }}
+        >
+          {fav.cityName}
+        </button>
+      ))}
+    </div>
+  </div>
+)}
         {error && (
   <div className="error-message">
     ❌ {error}
@@ -151,6 +233,42 @@ const convertTemp = (celsius) => {
       <h2>{weatherData.name}</h2>
       <p>{weatherData.sys.country}</p>
     </div>
+
+    <div className="favorite-button-container">
+  <button 
+    className={`favorite-btn ${isFavorite ? 'favorited' : ''}`}
+    onClick={saveToFavorites}
+    disabled={isFavorite}
+  >
+    {isFavorite ? '★ Saved' : '☆ Save to Favorites'}
+  </button>
+</div>
+{favorites.length > 0 && (
+  <div className="favorites-list">
+    <p>Saved Cities:</p>
+    <div className="favorites-buttons">
+      {favorites.map((fav) => (
+        <div key={fav.id} className="favorite-item">
+          <button
+            className="favorite-city-btn"
+            onClick={() => {
+              setCity(fav.cityName)
+              fetchWeather(fav.cityName)
+            }}
+          >
+            {fav.cityName}
+          </button>
+          <button 
+            className="delete-btn"
+            onClick={() => deleteFavorite(fav.id)}
+          >
+            ✕
+          </button>
+        </div>
+      ))}
+    </div>
+  </div>
+)}
     
    <div className="temperature-section">
   <div style={{ fontSize: '60px' }}>
