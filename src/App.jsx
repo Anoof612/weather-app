@@ -98,7 +98,7 @@ const convertTemp = (celsius) => {
   return unit === 'C' ? celsius : (celsius * 9/5) + 32
 }
 
-const API_URL = 'http://localhost:5166/api/favorites'  // or 5001 if HTTPS
+const API_URL = 'https://weather-api-production-7523.up.railway.app/api/favorites'  // or 5001 if HTTPS
 
 // Fetch favorites from .NET API
 const fetchFavorites = async () => {
